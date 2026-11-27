@@ -7735,43 +7735,35 @@
 <!-- ============ طلب الاسم قبل أي شحن ============ -->
 <div id="kcNameOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:20px;">
   <div style="width:100%;max-width:360px;background:#141414;border:1.5px solid rgba(220,38,38,.45);border-radius:16px;padding:22px;direction:rtl;font-family:'Cairo',sans-serif;">
-    <div style="font-weight:900;font-size:1.1rem;color:#ef4444;margin-bottom:6px;">اكتب اسمك قبل الشحن</div>
-    <div style="font-size:.8rem;color:#999;margin-bottom:12px;">الاسم ده هيتبعت مع طلبك.</div>
-    <input id="kcNameInput" type="text" maxlength="40" autocomplete="name" placeholder="اسمك" style="width:100%;box-sizing:border-box;background:#1a1a1a;border:1.5px solid rgba(255,255,255,.15);border-radius:10px;padding:12px 14px;color:#fff;font-family:'Cairo',sans-serif;font-size:1rem;outline:none;">
+    <div style="font-weight:900;font-size:1.1rem;color:#ef4444;margin-bottom:6px;">اكتب لقبك</div>
+    <div style="font-size:.8rem;color:#999;margin-bottom:12px;">اللقب ده هيتبعت مع طلبك.</div>
+    <input id="kcNameInput" type="text" maxlength="40" autocomplete="off" placeholder="لقبك" style="width:100%;box-sizing:border-box;background:#1a1a1a;border:1.5px solid rgba(255,255,255,.15);border-radius:10px;padding:12px 14px;color:#fff;font-family:'Cairo',sans-serif;font-size:1rem;outline:none;">
     <div id="kcNameErr" style="min-height:18px;margin-top:8px;font-size:.8rem;font-weight:700;color:#e05555;"></div>
     <div style="display:flex;gap:8px;margin-top:6px;">
-      <button id="kcNameOk" type="button" style="flex:1;background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:none;border-radius:10px;padding:12px;font-family:'Cairo',sans-serif;font-weight:900;font-size:.9rem;cursor:pointer;">تأكيد وإكمال</button>
+      <button id="kcNameOk" type="button" style="flex:1;background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;border:none;border-radius:10px;padding:12px;font-family:'Cairo',sans-serif;font-weight:900;font-size:.9rem;cursor:pointer;">إكمال</button>
       <button id="kcNameCancel" type="button" style="flex:0 0 auto;background:rgba(220,38,38,.12);color:#ef4444;border:1px solid rgba(220,38,38,.4);border-radius:10px;padding:12px 16px;font-family:'Cairo',sans-serif;font-weight:800;font-size:.9rem;cursor:pointer;">إلغاء</button>
     </div>
   </div>
 </div>
 <script>
 (function () {
-  var KEY = 'kc_customer_name';
   var ov = document.getElementById('kcNameOverlay');
   var inp = document.getElementById('kcNameInput');
   var err = document.getElementById('kcNameErr');
   var pending = null;
 
-  function saved() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function close() { ov.style.display = 'none'; pending = null; }
   function ask(cb) {
     pending = cb;
-    var pre = saved();
-    if (!pre && typeof window.getCustomerName === 'function') {
-      var g = window.getCustomerName();
-      if (g && g !== 'Guest' && g.indexOf('@') === -1) pre = g;
-    }
-    inp.value = pre;
+    inp.value = '';
     err.textContent = '';
     ov.style.display = 'flex';
     setTimeout(function () { inp.focus(); }, 60);
   }
   function confirmName() {
     var v = (inp.value || '').trim();
-    if (v.length < 2) { err.textContent = 'اكتب اسمك الأول'; return; }
+    if (v.length < 2) { err.textContent = 'اكتب لقبك الأول'; return; }
     window.__kcTypedName = v;
-    try { localStorage.setItem(KEY, v); } catch (e) {}
     var cb = pending;
     close();
     if (cb) cb();
