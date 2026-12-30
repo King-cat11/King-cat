@@ -2656,9 +2656,16 @@
     const gross = robuxValues.priceGross;
     const grossTxt = (gross === null || gross === undefined || gross === '') ? '—' : gross;
     // ص فوق وغ تحتها، بخط أصغر من الرقم الأساسي عشان ميوجعش العين
+    const row = (letter, value, color, muted) =>
+      `<div style="display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;">` +
+        `<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:.8rem;font-weight:800;background:${color};color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${letter}</span>` +
+        `<span style="font-size:1.1rem;font-weight:800;color:var(--white);">${value}</span>` +
+      `</div>`;
     el.innerHTML =
-      `<div style="font-size:1.05rem;line-height:1.25;">ص ${net}</div>` +
-      `<div style="font-size:.85rem;line-height:1.25;color:var(--muted);">غ ${grossTxt}</div>`;
+      `<div style="display:flex;flex-direction:column;gap:6px;">` +
+        row('ص', net, 'linear-gradient(135deg,#ff5b96,#dc2626)', false) +
+        row('غ', grossTxt, 'linear-gradient(135deg,#ff5b96,#dc2626)', false) +
+      `</div>`;
   }
 
   // الصافي = الغير صافي × 0.7 ، والغير صافي = الصافي ÷ 0.7 (الروبلوكس بياخد 30%)
