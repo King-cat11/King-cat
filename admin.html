@@ -2654,18 +2654,23 @@
     const net = robuxValues.priceThousand;
     if (net === null || net === undefined || net === '') { el.textContent = '—'; return; }
     const gross = robuxValues.priceGross;
-    el.textContent = `ص ${net}  |  غ ${(gross === null || gross === undefined || gross === '') ? '—' : gross}`;
+    const grossTxt = (gross === null || gross === undefined || gross === '') ? '—' : gross;
+    // ص فوق وغ تحتها، بخط أصغر من الرقم الأساسي عشان ميوجعش العين
+    el.innerHTML =
+      `<div style="font-size:1.05rem;line-height:1.25;">ص ${net}</div>` +
+      `<div style="font-size:.85rem;line-height:1.25;color:var(--muted);">غ ${grossTxt}</div>`;
   }
 
-  // غ = ص ÷ 0.7 (الروبلوكس بيقطع 30%)، بتتحسب أول ما تكتب ص
-  // كل خانة لما تتكتب، التانية بتتحسب منها (من غير ما تتعدل خانة اليد التانية نفسها)
+  // الصافي = الغير صافي × 0.7 ، والغير صافي = الصافي ÷ 0.7 (الروبلوكس بياخد 30%)
+  // مثال: صافي 380 ← غير صافي 266
+  // كل خانة لما تتكتب، التانية بتتحسب منها
   function calcPriceGrossFromNet() {
     const netVal = parseFloat(document.getElementById('robuxPriceNet').value);
-    document.getElementById('robuxPriceGross').value = (netVal && netVal > 0) ? Math.round(netVal / 0.7) : '';
+    document.getElementById('robuxPriceGross').value = (netVal && netVal > 0) ? Math.round(netVal * 0.7) : '';
   }
   function calcPriceNetFromGross() {
     const grossVal = parseFloat(document.getElementById('robuxPriceGross').value);
-    document.getElementById('robuxPriceNet').value = (grossVal && grossVal > 0) ? Math.round(grossVal * 0.7) : '';
+    document.getElementById('robuxPriceNet').value = (grossVal && grossVal > 0) ? Math.round(grossVal / 0.7) : '';
   }
   window.calcPriceGrossFromNet = calcPriceGrossFromNet;
   window.calcPriceNetFromGross = calcPriceNetFromGross;
@@ -2675,7 +2680,7 @@
     const grossVal = parseFloat(document.getElementById('robuxPriceGross').value);
     if (!netVal || netVal <= 0) { alert('اكتب سعر الألف أكبر من صفر'); return; }
     robuxValues.priceThousand = netVal;
-    robuxValues.priceGross = (grossVal && grossVal > 0) ? grossVal : Math.round(netVal / 0.7);
+    robuxValues.priceGross = (grossVal && grossVal > 0) ? grossVal : Math.round(netVal * 0.7);
     renderPriceCard();
     closeRobuxEdit();
     recalcRobuxWithdrawn();
@@ -2737,9 +2742,11 @@
     if (displayEl) displayEl.textContent = updated;
     // بنسجّل آخر معاملة: نوعها + الكمية + الوقت
     const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
+    const h24 = now.getHours();
+    const h12 = h24% 12 || 12;
     const mm = String(now.getMinutes()).padStart(2, '0');
-    robuxValues.lastTx = `${mode === 'buy' ? 'شراء' : 'بيع'} ${amt} روب — ${hh}:${mm}`;
+    const period = h24 < 12 ? 'ص' : 'م';
+    robuxValues.lastTx = `${mode === 'buy' ? 'شراء' : 'بيع'} ${amt} روب — ${h12}:${mm} ${period}`;
     closeRobuxEdit();
     recalcRobuxWithdrawn();
     updateRemainingRobuxStat();
