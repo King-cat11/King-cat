@@ -1644,6 +1644,13 @@
   <div onclick="event.stopPropagation()" style="width:100%;max-width:360px;background:#141414;border:1.5px solid rgba(220,38,38,.4);border-radius:16px;padding:22px;">
     <div id="robuxEditTitle" style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:#dc2626;letter-spacing:.03em;margin-bottom:16px;"></div>
     <input type="number" class="oinput" id="robuxEditInput" style="width:100%;text-align:center;font-size:1rem;padding:12px;margin-bottom:16px;" placeholder="اكتب القيمة">
+    <!-- ============ سعر الألف: ص (صافي) بتكتبه انت، وغ (غير صافي) بتتحسب لوحدها ============ -->
+    <div id="robuxPriceWrap" style="display:none;margin-bottom:16px;">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:6px;">ص (صافي)</div>
+      <input type="number" class="oinput" id="robuxPriceNet" placeholder="اكتب سعر الألف الصافي" style="width:100%;text-align:center;font-size:1rem;padding:12px;margin-bottom:12px;" oninput="calcPriceGrossFromNet()">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:6px;">غ (غير صافي)</div>
+      <input type="number" class="oinput" id="robuxPriceGross" placeholder="اكتب سعر الألف غير الصافي" style="width:100%;text-align:center;font-size:1rem;padding:12px;" oninput="calcPriceNetFromGross()">
+    </div>
     <div id="robuxNormalButtons" style="display:flex;gap:8px;">
       <button class="login-submit-btn" id="robuxSaveNormalBtn" style="flex:1;background:#dc2626;margin-top:0;" onclick="saveRobuxEdit()">حفظ</button>
       <button class="back-btn" style="flex:1;justify-content:center;margin:0;background:rgba(220,38,38,.12);border-color:rgba(220,38,38,.35);color:#dc2626;" onclick="closeRobuxEdit()">إلغاء</button>
@@ -1651,6 +1658,9 @@
     <div id="robuxBuySellButtons" style="display:none;gap:8px;">
       <button class="login-submit-btn" style="flex:1;background:#6fcf3a;margin-top:0;" onclick="saveRobuxAdjust('buy')">شراء</button>
       <button class="login-submit-btn" style="flex:1;background:#e05555;margin-top:0;" onclick="saveRobuxAdjust('sell')">بيع</button>
+    </div>
+    <div id="robuxLastTxWrap" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid rgba(220,38,38,.3);font-size:.85rem;color:var(--muted);text-align:center;">
+      آخر معاملة: <span id="robuxLastTx" style="color:var(--white);font-weight:800;">—</span>
     </div>
   </div>
 </div>
@@ -2567,7 +2577,7 @@
 
   // ============ تعديل خانات روبوكس (كل خانة بتتفتح في بوب أب لوحدها) ============
   // القيم دي بتتحفظ في Firestore (مستند واحد ثابت) عشان متتمسحش لما تعمل ريفريش أو تقفل المتصفح
-  const robuxValues = { priceThousand: null, bought: null, remaining: null, withdrawnPrice: null };
+  const robuxValues = { priceThousand: null, priceGross: null, bought: null, remaining: null, withdrawnPrice: null, lastTx: '' };
   let robuxEditingKey = null;
   // ملحوظة: ما بنعملش doc(db, ...) هنا فورًا، لأن السطر ده بيتنفذ قبل ما الـ Firebase module
   // (اللي بيعرّف db/doc) يتحمل خالص. بدل كده بنعمل الـ reference كل ما نحتاجه فعليًا (lazy).
@@ -2593,6 +2603,9 @@
           el.textContent = robuxValues[k];
         }
       });
+      robuxValues.lastTx = (d.lastTx !== undefined && d.lastTx !== null) ? d.lastTx : '';
+      robuxValues.priceGross = (d.priceGross !== undefined) ? d.priceGross : null;
+      renderPriceCard();
       updateRemainingRobuxStat();
     } catch (err) {
       console.error('تعذر تحميل بيانات حساباتي:', err);
@@ -2634,16 +2647,64 @@
   function hideRobuxEditDom() {
     document.getElementById('robuxEditOverlay').style.display = 'none';
   }
+  // ============ كارت سعر الألف: بيعرض ص و غ مع بعض ============
+  function renderPriceCard() {
+    const el = document.getElementById('robuxVal-priceThousand');
+    if (!el) return;
+    const net = robuxValues.priceThousand;
+    if (net === null || net === undefined || net === '') { el.textContent = '—'; return; }
+    const gross = robuxValues.priceGross;
+    el.textContent = `ص ${net}  |  غ ${(gross === null || gross === undefined || gross === '') ? '—' : gross}`;
+  }
+
+  // غ = ص ÷ 0.7 (الروبلوكس بيقطع 30%)، بتتحسب أول ما تكتب ص
+  // كل خانة لما تتكتب، التانية بتتحسب منها (من غير ما تتعدل خانة اليد التانية نفسها)
+  function calcPriceGrossFromNet() {
+    const netVal = parseFloat(document.getElementById('robuxPriceNet').value);
+    document.getElementById('robuxPriceGross').value = (netVal && netVal > 0) ? Math.round(netVal / 0.7) : '';
+  }
+  function calcPriceNetFromGross() {
+    const grossVal = parseFloat(document.getElementById('robuxPriceGross').value);
+    document.getElementById('robuxPriceNet').value = (grossVal && grossVal > 0) ? Math.round(grossVal * 0.7) : '';
+  }
+  window.calcPriceGrossFromNet = calcPriceGrossFromNet;
+  window.calcPriceNetFromGross = calcPriceNetFromGross;
+
+  function savePriceDual() {
+    const netVal = parseFloat(document.getElementById('robuxPriceNet').value);
+    const grossVal = parseFloat(document.getElementById('robuxPriceGross').value);
+    if (!netVal || netVal <= 0) { alert('اكتب سعر الألف أكبر من صفر'); return; }
+    robuxValues.priceThousand = netVal;
+    robuxValues.priceGross = (grossVal && grossVal > 0) ? grossVal : Math.round(netVal / 0.7);
+    renderPriceCard();
+    closeRobuxEdit();
+    recalcRobuxWithdrawn();
+    saveRobuxDataToCloud();
+  }
+
   function openRobuxEdit(key, label) {
     robuxEditingKey = key;
     document.getElementById('robuxEditTitle').textContent = label;
     document.getElementById('robuxEditInput').value = key === 'remaining' ? '' : (robuxValues[key] ?? '');
     document.getElementById('robuxEditInput').placeholder = key === 'remaining' ? 'اكتب الكمية' : 'اكتب القيمة';
 
+    // سعر الألف ليه خانتين (ص و غ) بدل الخانة العادية
+    const isPrice = key === 'priceThousand';
+    document.getElementById('robuxEditInput').style.display = isPrice ? 'none' : '';
+    document.getElementById('robuxPriceWrap').style.display = isPrice ? 'block' : 'none';
+    if (isPrice) {
+      document.getElementById('robuxPriceNet').value = robuxValues.priceThousand ?? '';
+      document.getElementById('robuxPriceGross').value = robuxValues.priceGross ?? '';
+    }
+
     // "الكمية المتبقية" بس هي اللي بتتعدل بالزيادة/النقصان (شراء/بيع)، الباقي بيتحط فيه رقم ثابت عادي
     const isRemaining = key === 'remaining';
     document.getElementById('robuxNormalButtons').style.display = isRemaining ? 'none' : 'flex';
     document.getElementById('robuxBuySellButtons').style.display = isRemaining ? 'flex' : 'none';
+
+    // آخر معاملة (بيع/شراء) بتظهر تحت الأزرار في خانة الكمية المتبقية بس
+    document.getElementById('robuxLastTxWrap').style.display = isRemaining ? 'block' : 'none';
+    document.getElementById('robuxLastTx').textContent = robuxValues.lastTx || '—';
 
     document.getElementById('robuxEditOverlay').style.display = 'flex';
     setTimeout(() => document.getElementById('robuxEditInput').focus(), 50);
@@ -2654,6 +2715,7 @@
     adminNavCloseOverlay('robuxEdit', hideRobuxEditDom);
   }
   function saveRobuxEdit() {
+    if (robuxEditingKey === 'priceThousand') { savePriceDual(); return; }
     const rawVal = document.getElementById('robuxEditInput').value;
     robuxValues[robuxEditingKey] = rawVal;
     const displayEl = document.getElementById('robuxVal-' + robuxEditingKey);
@@ -2673,6 +2735,11 @@
     robuxValues.remaining = updated;
     const displayEl = document.getElementById('robuxVal-remaining');
     if (displayEl) displayEl.textContent = updated;
+    // بنسجّل آخر معاملة: نوعها + الكمية + الوقت
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    robuxValues.lastTx = `${mode === 'buy' ? 'شراء' : 'بيع'} ${amt} روب — ${hh}:${mm}`;
     closeRobuxEdit();
     recalcRobuxWithdrawn();
     updateRemainingRobuxStat();
